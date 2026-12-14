@@ -10,7 +10,7 @@ on:
       - '.github/workflows/build-apk.yml'
   workflow_dispatch:
 
-# Dibutuhkan agar langkah "commit APK" bisa mendorong ke branch
+# Dibutuhkan agar langkah commit (APK/log) bisa mendorong ke branch
 permissions:
   contents: write
 
@@ -32,7 +32,7 @@ jobs:
         with:
           gradle-version: '8.7'
 
-      - name: Generate keystore & build signed release APK
+      - name: Generate keystore
         env:
           KEYSTORE_PASSWORD: android
           KEY_ALIAS: camerax
@@ -41,19 +41,34 @@ jobs:
           keytool -genkeypair -keystore release.jks \
             -storepass "$KEYSTORE_PASSWORD" -keypass "$KEY_PASSWORD" \
             -alias "$KEY_ALIAS" -keyalg RSA -keysize 2048 -validity 10000 \
-            -dname "CN=Img2ImgCam, OU=Demo, O=Demo, L=Jakarta, J=Jakarta, C=ID"
-          KEYSTORE_PATH="$PWD/release.jks" gradle :app:assembleRelease --stacktrace
-          mkdir -p release-out
+            -dname "CN=Img2ImgCam, OU=Demo, O=Demo, L=Jakarta, C=ID"
+
+      - name: Build signed release APK
+        env:
+          KEYSTORE_PASSWORD: android
+          KEY_ALIAS: camerax
+          KEY_PASSWORD: android
+        run: |
+          mkdir -p ci-logs release-out
+          {
+            echo "== env =="
+            which gradle || echo "gradle NOT on PATH"
+            gradle --version || true
+            echo "== build =="
+            KEYSTORE_PATH="$PWD/release.jks" gradle :app:assembleRelease --stacktrace
+          } 2>&1 | tee ci-logs/build.log
           cp app/build/outputs/apk/release/app-release.apk release-out/Img2ImgCam-v1.0.apk
           ls -lh release-out/
 
       - name: Upload APK artifact
+        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: Img2ImgCam-v1.0
           path: release-out/Img2ImgCam-v1.0.apk
 
       - name: Commit APK to branch
+        if: success()
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -65,5 +80,21 @@ jobs:
           else
             git add release/Img2ImgCam-v1.0.apk
             git commit -m "ci: build release APK"
+            git push
+          fi
+
+      # Log di-commit agar bisa dibaca dari luar (unduhan log GitHub diblokir sandbox)
+      - name: Commit build log
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          mkdir -p ci-logs
+          [ -f ci-logs/build.log ] || echo "(no build.log)" > ci-logs/build.log
+          git add ci-logs/build.log
+          if git diff --cached --quiet; then
+            echo "log unchanged"
+          else
+            git commit -m "ci: save build log"
             git push
           fi

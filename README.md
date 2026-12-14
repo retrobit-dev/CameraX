@@ -3,7 +3,19 @@
 Aplikasi kamera Android (Jetpack Compose + CameraX) yang memotret, mengirim foto ke API
 `img2img`, lalu menampilkan hasilnya — bisa disimpan ke galeri atau diulang.
 
-## Cara menjalankan
+## APK release
+
+Hasil build otomatis ada di **`release/Img2ImgCam-v1.0.apk`** (di-commit oleh GitHub
+Actions) dan bisa diunduh juga dari tab **Actions → run terakhir → Artifacts**.
+
+- Signing: keystore dibuat otomatis tiap build CI dengan password `android`
+  (alias `camerax`) — untuk demo/evaluasi. Kalau nanti mau rilis serius, buat
+  keystore sendiri dan simpan di GitHub Secrets.
+- Build ulang: cukup push perubahan ke `app/**` / `*.gradle.kts`, workflow
+  `build-apk.yml` jalan otomatis; atau jalankan manual dari tab Actions
+  (**Run workflow**).
+
+## Cara menjalankan (dev)
 
 1. Buka folder ini di **Android Studio** (Giraffe/Hub atau lebih baru).
 2. Tunggu Gradle sync selesai.
